@@ -1,16 +1,19 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-Sprite Sheet Generator v7 — 精确切片 + 帧间 padding
+Sprite Sheet Generator v7 — 精确切片 + 帧间 padding + 边缘 extrude
 =====================================================
 在 v4（等比缩放、精确切片）基础上新增：
   --padding N   每帧四周预留 N 像素透明 padding（默认 4，可自定义）。
+  --extrude N   每帧边缘像素向外扩 N 像素（用边缘色填充 padding，
+                解决 ASTC / 压缩导致的边缘毛刺，默认 0=关闭）。
 
-解决问题：Unity / HMI 平台播放 Sprite 精灵图时出现“呲呲啦啦白边 / 串色”。
-原因：帧与帧之间没有预留 padding，画布按行列相除后产生亚像素，
-      线性采样时从相邻帧吸色，导致边缘串色 / 白边。
-方案：在每帧四周留出 N 像素透明间隔（相邻帧之间实际间隔 = 2N 像素），
-      保证采样不会越过本帧像素边界。
+解决两类问题：
+  1. 帧间串色（帧与帧之间没有 padding，线性采样从相邻帧吸色）：
+     --padding 在每帧四周留透明间隔（相邻帧间隔 = 2N）。
+  2. 压缩毛刺（ASTC/ETC 等分块压缩把透明像素的 RGB 混进边缘）：
+     --extrude 把边缘像素颜色外扩，让透明→不透明过渡区颜色连续，
+     避免采样吸到黑/白产生毛刺。
 
 其余与 v4 一致：
   4096 主布局算出最佳行列，其他尺寸按比例推导整数参数。
@@ -26,6 +29,7 @@ Sprite Sheet Generator v7 — 精确切片 + 帧间 padding
   --rows R         行数（0=自动）
   --cols C         列数（0=自动）
   --padding N      每帧四周预留 N 像素透明 padding（默认 4，0=不预留）
+  --extrude N      每帧边缘像素外扩 N 像素（默认 0=关闭，不能超过 padding）
 
 其他:
   --output FILE    输出路径
@@ -36,7 +40,8 @@ Sprite Sheet Generator v7 — 精确切片 + 帧间 padding
 
 示例:
   python sprite_sheet_gen_v7.py "文件夹" --size 4096 --padding 4
-  python sprite_sheet_gen_v7.py "文件夹" --size 2048 --padding 8 --format jpg --bg 255 255 255
+  python sprite_sheet_gen_v7.py "文件夹" --size 2048 --padding 8 --extrude 4
+  python sprite_sheet_gen_v7.py "文件夹" --size 2048 --padding 8 --extrude 4 --format jpg --bg 255 255 255
 """
 
 import os
@@ -77,8 +82,29 @@ def find_best_grid(n, canvas_w, canvas_h, orig_fw, orig_fh):
     return best
 
 
+def extrude_edges(img, e):
+    """把 img 四周各外扩 e 像素，用边缘像素颜色填充（抗压缩毛刺）"""
+    if e <= 0:
+        return img
+    w, h = img.size
+    out = Image.new('RGBA', (w + 2 * e, h + 2 * e), (0, 0, 0, 0))
+    out.paste(img, (e, e))
+    # 上下
+    out.paste(img.crop((0, 0, w, 1)).resize((w, e)), (e, 0))
+    out.paste(img.crop((0, h - 1, w, h)).resize((w, e)), (e, e + h))
+    # 左右
+    out.paste(img.crop((0, 0, 1, h)).resize((e, h)), (0, e))
+    out.paste(img.crop((w - 1, 0, w, h)).resize((e, h)), (e + w, e))
+    # 四角
+    out.paste(img.crop((0, 0, 1, 1)).resize((e, e)), (0, 0))
+    out.paste(img.crop((w - 1, 0, w, 1)).resize((e, e)), (e + w, 0))
+    out.paste(img.crop((0, h - 1, 1, h)).resize((e, e)), (0, e + h))
+    out.paste(img.crop((w - 1, h - 1, w, h)).resize((e, e)), (e + w, e + h))
+    return out
+
+
 def build_sheet(input_dir, image_files, n, canvas_w, canvas_h,
-                cols, rows, cell_w, cell_h, fw, fh, pad_x, pad_y):
+                cols, rows, cell_w, cell_h, fw, fh, pad_x, pad_y, extrude=0):
     """根据精确参数生成 sprite sheet"""
     out_img = Image.new('RGBA', (canvas_w, canvas_h), (0, 0, 0, 0))
     total_cells = rows * cols
@@ -97,7 +123,11 @@ def build_sheet(input_dir, image_files, n, canvas_w, canvas_h,
         if fw != img.width or fh != img.height:
             img = img.resize((fw, fh), Image.LANCZOS)
 
-        out_img.paste(img, (x, y))
+        if extrude > 0:
+            ex = extrude_edges(img, extrude)
+            out_img.paste(ex, (x - extrude, y - extrude))
+        else:
+            out_img.paste(img, (x, y))
         img.close()
 
         if (i + 1) % 20 == 0 or i == n - 1:
@@ -106,7 +136,7 @@ def build_sheet(input_dir, image_files, n, canvas_w, canvas_h,
     return out_img
 
 
-def export_frames(input_dir, image_files, cell_w, cell_h, fw, fh, pad_x, pad_y, frames_dir):
+def export_frames(input_dir, image_files, cell_w, cell_h, fw, fh, pad_x, pad_y, frames_dir, extrude=0):
     """把每一帧按单元格尺寸（含 padding）单独导出到子文件夹（PNG，保留透明）"""
     os.makedirs(frames_dir, exist_ok=True)
     for i, filename in enumerate(image_files):
@@ -116,7 +146,11 @@ def export_frames(input_dir, image_files, cell_w, cell_h, fw, fh, pad_x, pad_y, 
         if fw != img.width or fh != img.height:
             img = img.resize((fw, fh), Image.LANCZOS)
         cell = Image.new('RGBA', (cell_w, cell_h), (0, 0, 0, 0))
-        cell.paste(img, (pad_x, pad_y))
+        if extrude > 0:
+            ex = extrude_edges(img, extrude)
+            cell.paste(ex, (pad_x - extrude, pad_y - extrude))
+        else:
+            cell.paste(img, (pad_x, pad_y))
         img.close()
         out_name = os.path.splitext(filename)[0] + '.png'
         cell.save(os.path.join(frames_dir, out_name))
@@ -141,6 +175,8 @@ def main():
     parser.add_argument('--cols', type=int, default=0, help='Cols (0=auto)')
     parser.add_argument('--padding', type=int, default=4,
                         help='Padding pixels reserved around each frame (default: 4, 0=off)')
+    parser.add_argument('--extrude', type=int, default=0,
+                        help='Extrude each frame edge outward by N px (fill padding with edge color; default: 0=off, max=padding)')
     parser.add_argument('--output', '-o', type=str, default=None, help='Output path')
     parser.add_argument('--prefix', type=str, default=None, help='Filename prefix filter (input)')
     parser.add_argument('--name', '-n', type=str, default=None, help='Output filename prefix (default: spritesheet)')
@@ -174,6 +210,7 @@ def main():
         target_w = target_h = args.size
 
     padding = max(0, args.padding)
+    extrude = min(max(0, args.extrude), padding)
 
     # ================================================================
     # 1. 以 4096 为基准计算主布局（master）
@@ -242,7 +279,7 @@ def main():
     print(f"Master     : {master_rows}r x {master_cols}c @ {MASTER_W}")
     print(f"  cell={master_cell_w}x{master_cell_h}")
     print(f"Target     : {target_w} x {target_h}  (ratio={ratio:.4f})")
-    print(f"  cell={cell_w}x{cell_h}  frame={fw}x{fh}  padding={padding}")
+    print(f"  cell={cell_w}x{cell_h}  frame={fw}x{fh}  padding={padding}  extrude={extrude}")
     print(f"  gap between frames = {2 * padding}px")
     print(f"  used={used_w}x{used_h}  fit={'OK' if used_w <= target_w and used_h <= target_h else 'FIXED'}")
     print(f"Cells      : {total_cells}  ({total_cells - n} empty)")
@@ -255,7 +292,7 @@ def main():
     out_img = build_sheet(
         input_dir, image_files, n,
         target_w, target_h,
-        cols, rows, cell_w, cell_h, fw, fh, pad_x, pad_y,
+        cols, rows, cell_w, cell_h, fw, fh, pad_x, pad_y, extrude,
     )
 
     # ================================================================
@@ -268,10 +305,11 @@ def main():
         name_prefix = args.name if args.name else 'spritesheet'
         out_dir = os.path.join(input_dir, f'{name_prefix}_output_v7')
         os.makedirs(out_dir, exist_ok=True)
+        ext_tag = f'_ext{extrude}' if extrude > 0 else ''
         out_path = os.path.join(
             out_dir,
             f'{name_prefix}_{target_w}x{target_h}_'
-            f'{cols}colsx{rows}rows_cell{cell_w}x{cell_h}_pad{padding}.{ext}'
+            f'{cols}colsx{rows}rows_cell{cell_w}x{cell_h}_pad{padding}{ext_tag}.{ext}'
         )
 
     fmt_lower = args.format.lower()
@@ -287,7 +325,7 @@ def main():
     # ================================================================
     if args.export_frames:
         frames_dir = os.path.join(os.path.dirname(out_path), f'frames_{target_w}x{target_h}')
-        cnt = export_frames(input_dir, image_files, cell_w, cell_h, fw, fh, pad_x, pad_y, frames_dir)
+        cnt = export_frames(input_dir, image_files, cell_w, cell_h, fw, fh, pad_x, pad_y, frames_dir, extrude)
         print()
         print(f"  Frames exported: {cnt} PNG -> {frames_dir}")
 
@@ -302,6 +340,7 @@ def main():
     print(f"  Cell   : {cell_w} x {cell_h} px")
     print(f"  Frame  : {fw} x {fh} px")
     print(f"  Padding: {padding} px per side  (gap between frames = {2 * padding} px)")
+    print(f"  Extrude: {extrude} px  (edge color spread into padding)")
     print()
     print(f"  [Unity Sprite Editor -> Slice -> Grid By Cell Size]")
     print(f"      Cell Size : {cell_w} x {cell_h}")
@@ -320,6 +359,7 @@ def main():
         f.write(f"Cell Size     : {cell_w} x {cell_h}\n")
         f.write(f"Frame px      : {fw} x {fh}\n")
         f.write(f"Padding       : {padding} px per side (gap between frames = {2*padding} px)\n")
+        f.write(f"Extrude       : {extrude} px (edge color spread into padding)\n")
         f.write(f"Frames        : {n}\n")
         f.write(f"Verify        : {cell_h} x {rows} = {cell_h*rows} <= {target_h}\n")
         f.write(f"\nUnity Sprite Editor:\n")

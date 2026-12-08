@@ -7,7 +7,7 @@ set "SCRIPT=%~dp0sprite_sheet_gen_v7.py"
 echo.
 echo ========================================
 echo   Sprite Sheet Generator v7
-echo   Exact Grid + Frame Padding
+echo   Exact Grid + Padding + Extrude
 echo ========================================
 echo.
 
@@ -49,8 +49,19 @@ if "%PADDING%"=="" set "PADDING=4"
 echo     Padding: %PADDING% px per side
 echo.
 
+:INPUT_EXTRUDE
+echo [4] Extrude edge pixels (px):
+echo     Spread each frame's edge color outward into the padding.
+echo     Fixes ASTC / compression edge fringing (jagged / white edges).
+echo     Must be <= padding. Recommended: 4 for ASTC. 0 = off.
+set "EXTRUDE="
+set /p "EXTRUDE=Extrude [0]: "
+if "%EXTRUDE%"=="" set "EXTRUDE=0"
+echo     Extrude: %EXTRUDE% px
+echo.
+
 :INPUT_FRAMES
-echo [4] Export single frames? (Y/N):
+echo [5] Export single frames? (Y/N):
 echo     Y = Also export each resized frame as PNG to a "frames_WxH" subfolder
 echo     N = No (default)
 set "EXPORT="
@@ -66,7 +77,7 @@ if /i "%EXPFRAMES%"=="Y" (
 echo.
 
 :INPUT_FORMAT
-echo [5] Output format:
+echo [6] Output format:
 echo     P = PNG (default, keeps transparency)
 echo     J = JPG (smaller file, no transparency)
 set "FMT="
@@ -93,7 +104,7 @@ echo     Format: %FMT%
 echo.
 
 :INPUT_SIZE
-echo [6] Canvas size:
+echo [7] Canvas size:
 echo     0 = ALL (16384 + 8192 + 4096 + 2048 + 1024 + 512 + 256)
 echo     1 = 4096 x 4096
 echo     2 = 2048 x 2048
@@ -123,7 +134,7 @@ echo Generating...
 echo ========================================
 echo.
 
-"%PYTHON%" "%SCRIPT%" "%SRC_DIR%" --size %SIZE% --name %NAME% --padding %PADDING% %EXPORT% %FORMAT%
+"%PYTHON%" "%SCRIPT%" "%SRC_DIR%" --size %SIZE% --name %NAME% --padding %PADDING% --extrude %EXTRUDE% %EXPORT% %FORMAT%
 goto DONE
 
 :ALL_SIZES
@@ -137,7 +148,7 @@ echo.
 for %%s in (16384 8192 4096 2048 1024 512 256) do (
     echo.
     echo ---- Size: %%s ----
-    "%PYTHON%" "%SCRIPT%" "%SRC_DIR%" --size %%s --name %NAME% --padding %PADDING% %EXPORT% %FORMAT%
+    "%PYTHON%" "%SCRIPT%" "%SRC_DIR%" --size %%s --name %NAME% --padding %PADDING% --extrude %EXTRUDE% %EXPORT% %FORMAT%
 )
 
 :DONE
