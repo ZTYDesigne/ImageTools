@@ -1,6 +1,7 @@
 @echo off
 title Sprite Sheet Tool v7
 set "PYTHON=%~dp0runtime\python\python.exe"
+if not exist "%PYTHON%" set "PYTHON=py"
 set "SCRIPT=%~dp0sprite_sheet_gen_v7.py"
 
 echo.

@@ -63,10 +63,17 @@ Sprite Editor -> Slice -> Grid By Cell Size
 Cell Size / Columns / Rows 见输出文件夹里的 *_slice_info.txt 或 slice_info.txt
 
 --------------------------------------------
-拷贝到别的电脑
+拷贝到别的电脑 / 运行环境
 --------------------------------------------
-整个「序列帧组合工具」文件夹一起拷走即可。
-已内置便携版 Python 3.7.8 + Pillow，目标电脑无需安装 Python。
+方式 A：整包拷贝（含 runtime 便携 Python，约 55MB）
+  整个「序列帧组合工具」文件夹一起拷走即可，无需安装 Python。
+  （runtime 未提交到 git，只在本机完整包内。）
+
+方式 B：git clone / 只有脚本
+  1. 安装 Python 3.7+（64 位）
+  2. pip install -r requirements.txt
+  3. 双击 .bat 使用（会自动回退到系统 Python 的 py 启动器）
+
 要求：Windows 10 / 11 64 位。
 
 --------------------------------------------

@@ -3,6 +3,7 @@ cd /d "%~dp0"
 title Sprite Sheet Tool v2
 
 set "PYTHON=%~dp0runtime\python\python.exe"
+if not exist "%PYTHON%" set "PYTHON=py"
 set "SCRIPT=%~dp0sprite_sheet_gen_v2.py"
 
 echo.

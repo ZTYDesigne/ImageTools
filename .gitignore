@@ -12,3 +12,6 @@ Desktop.ini
 *.tmp
 .idea/
 .vscode/
+
+# Portable Python runtime (not committed — install via requirements.txt instead)
+序列帧组合工具/runtime/
