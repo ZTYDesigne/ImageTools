@@ -49,8 +49,19 @@ v7  序列帧组合工具_v7.bat      （Unity / HMI 推荐）
     - 边缘 extrude：把边缘像素颜色外扩 M 像素（默认 0=关），
       解决 ASTC / 压缩导致的边缘毛刺（黑边白边）
       建议：ASTC 压缩时设 4，且 M 要小于 padding（留透明间隔）
+    - premultiply：透明像素 RGB 归零（默认关，.bat 里 [5] 项）
     - 其余同 v4：超大画布、PNG/JPG 输入、可选导出单帧
     - 输出到 输入文件夹\<名字>_output_v7\
+
+--------------------------------------------
+ASTC / 车机压缩（防白边）建议
+--------------------------------------------
+车机 HMI 上必须用 ASTC（RGBA32 内存大几十倍，不可取）。
+防白边三件套：
+  1) 工具侧（V7）：padding = 8、extrude = 4、premultiply 开
+  2) Unity 侧（纹理导入）：勾选「Alpha Is Transparency」，
+     Compression = ASTC，Filter = Bilinear，关 Mip Maps
+  3) Unity 切片：Cell Size 填输出里的 cell，Padding 填 0
 
 建议：
   - Unity / HMI 播放精灵图有白边、串色 → 用 v7（padding 建议 4~8，

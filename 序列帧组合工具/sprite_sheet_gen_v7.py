@@ -30,6 +30,7 @@ Sprite Sheet Generator v7 — 精确切片 + 帧间 padding + 边缘 extrude
   --cols C         列数（0=自动）
   --padding N      每帧四周预留 N 像素透明 padding（默认 4，0=不预留）
   --extrude N      每帧边缘像素外扩 N 像素（默认 0=关闭，不能超过 padding）
+  --premultiply    透明像素 RGB 归零（premultiplied alpha），配合 premultiplied shader 根治白边
 
 其他:
   --output FILE    输出路径
@@ -48,7 +49,7 @@ import os
 import sys
 import math
 import argparse
-from PIL import Image
+from PIL import Image, ImageChops
 
 
 IMAGE_EXTS = ('.png', '.jpg', '.jpeg')
@@ -103,8 +104,19 @@ def extrude_edges(img, e):
     return out
 
 
+def premultiply_alpha(img):
+    """透明像素 RGB 归零（premultiplied alpha），避免压缩后白边/黑边"""
+    img = img.convert('RGBA')
+    a = img.getchannel('A')
+    r = ImageChops.multiply(img.getchannel('R'), a)
+    g = ImageChops.multiply(img.getchannel('G'), a)
+    b = ImageChops.multiply(img.getchannel('B'), a)
+    return Image.merge('RGBA', (r, g, b, a))
+
+
 def build_sheet(input_dir, image_files, n, canvas_w, canvas_h,
-                cols, rows, cell_w, cell_h, fw, fh, pad_x, pad_y, extrude=0):
+                cols, rows, cell_w, cell_h, fw, fh, pad_x, pad_y, extrude=0,
+                premultiply=False):
     """根据精确参数生成 sprite sheet"""
     out_img = Image.new('RGBA', (canvas_w, canvas_h), (0, 0, 0, 0))
     total_cells = rows * cols
@@ -122,6 +134,8 @@ def build_sheet(input_dir, image_files, n, canvas_w, canvas_h,
             img = img.convert('RGBA')
         if fw != img.width or fh != img.height:
             img = img.resize((fw, fh), Image.LANCZOS)
+        if premultiply:
+            img = premultiply_alpha(img)
 
         if extrude > 0:
             ex = extrude_edges(img, extrude)
@@ -136,7 +150,8 @@ def build_sheet(input_dir, image_files, n, canvas_w, canvas_h,
     return out_img
 
 
-def export_frames(input_dir, image_files, cell_w, cell_h, fw, fh, pad_x, pad_y, frames_dir, extrude=0):
+def export_frames(input_dir, image_files, cell_w, cell_h, fw, fh, pad_x, pad_y, frames_dir, extrude=0,
+                  premultiply=False):
     """把每一帧按单元格尺寸（含 padding）单独导出到子文件夹（PNG，保留透明）"""
     os.makedirs(frames_dir, exist_ok=True)
     for i, filename in enumerate(image_files):
@@ -145,6 +160,8 @@ def export_frames(input_dir, image_files, cell_w, cell_h, fw, fh, pad_x, pad_y, 
             img = img.convert('RGBA')
         if fw != img.width or fh != img.height:
             img = img.resize((fw, fh), Image.LANCZOS)
+        if premultiply:
+            img = premultiply_alpha(img)
         cell = Image.new('RGBA', (cell_w, cell_h), (0, 0, 0, 0))
         if extrude > 0:
             ex = extrude_edges(img, extrude)
@@ -177,6 +194,8 @@ def main():
                         help='Padding pixels reserved around each frame (default: 4, 0=off)')
     parser.add_argument('--extrude', type=int, default=0,
                         help='Extrude each frame edge outward by N px (fill padding with edge color; default: 0=off, max=padding)')
+    parser.add_argument('--premultiply', action='store_true',
+                        help='Premultiply alpha (transparent RGB -> black) to prevent ASTC/compression white/dark edge')
     parser.add_argument('--output', '-o', type=str, default=None, help='Output path')
     parser.add_argument('--prefix', type=str, default=None, help='Filename prefix filter (input)')
     parser.add_argument('--name', '-n', type=str, default=None, help='Output filename prefix (default: spritesheet)')
@@ -211,6 +230,7 @@ def main():
 
     padding = max(0, args.padding)
     extrude = min(max(0, args.extrude), padding)
+    premultiply = args.premultiply
 
     # ================================================================
     # 1. 以 4096 为基准计算主布局（master）
@@ -293,6 +313,7 @@ def main():
         input_dir, image_files, n,
         target_w, target_h,
         cols, rows, cell_w, cell_h, fw, fh, pad_x, pad_y, extrude,
+        premultiply,
     )
 
     # ================================================================
@@ -306,6 +327,8 @@ def main():
         out_dir = os.path.join(input_dir, f'{name_prefix}_output_v7')
         os.makedirs(out_dir, exist_ok=True)
         ext_tag = f'_ext{extrude}' if extrude > 0 else ''
+        if premultiply:
+            ext_tag += '_pm'
         out_path = os.path.join(
             out_dir,
             f'{name_prefix}_{target_w}x{target_h}_'
@@ -325,7 +348,7 @@ def main():
     # ================================================================
     if args.export_frames:
         frames_dir = os.path.join(os.path.dirname(out_path), f'frames_{target_w}x{target_h}')
-        cnt = export_frames(input_dir, image_files, cell_w, cell_h, fw, fh, pad_x, pad_y, frames_dir, extrude)
+        cnt = export_frames(input_dir, image_files, cell_w, cell_h, fw, fh, pad_x, pad_y, frames_dir, extrude, premultiply)
         print()
         print(f"  Frames exported: {cnt} PNG -> {frames_dir}")
 
@@ -341,6 +364,7 @@ def main():
     print(f"  Frame  : {fw} x {fh} px")
     print(f"  Padding: {padding} px per side  (gap between frames = {2 * padding} px)")
     print(f"  Extrude: {extrude} px  (edge color spread into padding)")
+    print(f"  Premultiply: {'ON' if premultiply else 'OFF'}  (transparent RGB -> black)")
     print()
     print(f"  [Unity Sprite Editor -> Slice -> Grid By Cell Size]")
     print(f"      Cell Size : {cell_w} x {cell_h}")
@@ -360,6 +384,7 @@ def main():
         f.write(f"Frame px      : {fw} x {fh}\n")
         f.write(f"Padding       : {padding} px per side (gap between frames = {2*padding} px)\n")
         f.write(f"Extrude       : {extrude} px (edge color spread into padding)\n")
+        f.write(f"Premultiply   : {'ON' if premultiply else 'OFF'}\n")
         f.write(f"Frames        : {n}\n")
         f.write(f"Verify        : {cell_h} x {rows} = {cell_h*rows} <= {target_h}\n")
         f.write(f"\nUnity Sprite Editor:\n")

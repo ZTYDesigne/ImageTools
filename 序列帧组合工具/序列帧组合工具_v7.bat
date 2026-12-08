@@ -60,8 +60,24 @@ if "%EXTRUDE%"=="" set "EXTRUDE=0"
 echo     Extrude: %EXTRUDE% px
 echo.
 
+:INPUT_PREMULTIPLY
+echo [5] Premultiply alpha? (Y/N):
+echo     Transparent RGB -> black. Use with premultiplied shader.
+echo     Fixes ASTC white/dark edge. N = off (default).
+set "PREMUL="
+set "PM="
+set /p "PM=Premultiply (Enter=N): "
+if /i "%PM%"=="Y" (
+    set "PREMUL=--premultiply"
+    echo     Premultiply: YES
+) else (
+    set "PREMUL="
+    echo     Premultiply: NO
+)
+echo.
+
 :INPUT_FRAMES
-echo [5] Export single frames? (Y/N):
+echo [6] Export single frames? (Y/N):
 echo     Y = Also export each resized frame as PNG to a "frames_WxH" subfolder
 echo     N = No (default)
 set "EXPORT="
@@ -77,7 +93,7 @@ if /i "%EXPFRAMES%"=="Y" (
 echo.
 
 :INPUT_FORMAT
-echo [6] Output format:
+echo [7] Output format:
 echo     P = PNG (default, keeps transparency)
 echo     J = JPG (smaller file, no transparency)
 set "FMT="
@@ -104,7 +120,7 @@ echo     Format: %FMT%
 echo.
 
 :INPUT_SIZE
-echo [7] Canvas size:
+echo [8] Canvas size:
 echo     0 = ALL (16384 + 8192 + 4096 + 2048 + 1024 + 512 + 256)
 echo     1 = 4096 x 4096
 echo     2 = 2048 x 2048
@@ -134,7 +150,7 @@ echo Generating...
 echo ========================================
 echo.
 
-"%PYTHON%" "%SCRIPT%" "%SRC_DIR%" --size %SIZE% --name %NAME% --padding %PADDING% --extrude %EXTRUDE% %EXPORT% %FORMAT%
+"%PYTHON%" "%SCRIPT%" "%SRC_DIR%" --size %SIZE% --name %NAME% --padding %PADDING% --extrude %EXTRUDE% %PREMUL% %EXPORT% %FORMAT%
 goto DONE
 
 :ALL_SIZES
@@ -148,7 +164,7 @@ echo.
 for %%s in (16384 8192 4096 2048 1024 512 256) do (
     echo.
     echo ---- Size: %%s ----
-    "%PYTHON%" "%SCRIPT%" "%SRC_DIR%" --size %%s --name %NAME% --padding %PADDING% --extrude %EXTRUDE% %EXPORT% %FORMAT%
+    "%PYTHON%" "%SCRIPT%" "%SRC_DIR%" --size %%s --name %NAME% --padding %PADDING% --extrude %EXTRUDE% %PREMUL% %EXPORT% %FORMAT%
 )
 
 :DONE
