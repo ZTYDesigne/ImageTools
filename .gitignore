@@ -1,0 +1,14 @@
+# Python bytecode caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS junk
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Temp / editor
+*.tmp
+.idea/
+.vscode/
