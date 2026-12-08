@@ -65,14 +65,12 @@ Cell Size / Columns / Rows 见输出文件夹里的 *_slice_info.txt 或 slice_i
 --------------------------------------------
 拷贝到别的电脑 / 运行环境
 --------------------------------------------
-方式 A：整包拷贝（含 runtime 便携 Python，约 55MB）
-  整个「序列帧组合工具」文件夹一起拷走即可，无需安装 Python。
-  （runtime 未提交到 git，只在本机完整包内。）
+已内置便携 Python 3.7.8 + Pillow（runtime\，约 55MB）。
+git clone 或整包拷贝下来，双击 .bat 即可运行，无需安装任何东西。
 
-方式 B：git clone / 只有脚本
-  1. 安装 Python 3.7+（64 位）
-  2. pip install -r requirements.txt
-  3. 双击 .bat 使用（会自动回退到系统 Python 的 py 启动器）
+（可选）不想带 runtime 文件夹（省空间）时：
+  删除 runtime，然后安装 Python 3.7+，执行 pip install -r requirements.txt，
+  .bat 会自动回退到系统 Python（py 启动器）。
 
 要求：Windows 10 / 11 64 位。
 
