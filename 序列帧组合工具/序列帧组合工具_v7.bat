@@ -60,15 +60,20 @@ if "%EXTRUDE%"=="" set "EXTRUDE=0"
 echo     Extrude: %EXTRUDE% px
 echo.
 
-:INPUT_BLEED
-echo [5] Color bleed (px) - extend edge color into transparent area:
-echo     Fills each frame's transparent halo with its own edge color.
-echo     Fixes BLACK/WHITE edge on ASTC (straight alpha). 0 = off.
-echo     Recommended: 2. Fine/dense structure (twigs/hair) use 1-2.
-set "BLEED="
-set /p "BLEED=Bleed [2]: "
-if "%BLEED%"=="" set "BLEED=2"
-echo     Bleed: %BLEED% px
+:INPUT_PREMULTIPLY
+echo [5] Premultiply alpha? (Y/N):
+echo     Transparent RGB -> black. Use with premultiplied shader.
+echo     Fixes ASTC white/dark edge. N = off (default).
+set "PREMUL="
+set "PM="
+set /p "PM=Premultiply (Enter=N): "
+if /i "%PM%"=="Y" (
+    set "PREMUL=--premultiply"
+    echo     Premultiply: YES
+) else (
+    set "PREMUL="
+    echo     Premultiply: NO
+)
 echo.
 
 :INPUT_FRAMES
@@ -145,7 +150,7 @@ echo Generating...
 echo ========================================
 echo.
 
-"%PYTHON%" "%SCRIPT%" "%SRC_DIR%" --size %SIZE% --name %NAME% --padding %PADDING% --extrude %EXTRUDE% --bleed %BLEED% %EXPORT% %FORMAT%
+"%PYTHON%" "%SCRIPT%" "%SRC_DIR%" --size %SIZE% --name %NAME% --padding %PADDING% --extrude %EXTRUDE% %PREMUL% %EXPORT% %FORMAT%
 goto DONE
 
 :ALL_SIZES
@@ -159,7 +164,7 @@ echo.
 for %%s in (16384 8192 4096 2048 1024 512 256) do (
     echo.
     echo ---- Size: %%s ----
-    "%PYTHON%" "%SCRIPT%" "%SRC_DIR%" --size %%s --name %NAME% --padding %PADDING% --extrude %EXTRUDE% --bleed %BLEED% %EXPORT% %FORMAT%
+    "%PYTHON%" "%SCRIPT%" "%SRC_DIR%" --size %%s --name %NAME% --padding %PADDING% --extrude %EXTRUDE% %PREMUL% %EXPORT% %FORMAT%
 )
 
 :DONE

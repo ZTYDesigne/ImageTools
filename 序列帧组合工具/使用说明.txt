@@ -46,23 +46,19 @@ v6  序列帧组合工具_v6.bat
 v7  序列帧组合工具_v7.bat      （Unity / HMI 推荐）
     - 帧间 padding：每帧四周预留 N 像素透明边距（默认 4），
       解决帧间串色；相邻帧实际间隔 = 2 × N 像素
-    - 边缘 extrude：把帧的边界颜色外扩 M 像素（默认 0=关）
-    - 颜色 bleed：把「帧内」透明像素用最近的边缘色填上（默认 2），
-      解决 straight-alpha 下的黑边/白边；只填透明像素、不动原图细节
-      （树枝/毛发等细密结构用 1~2，别设太大，否则细枝会黏连）
-    - premultiply：透明像素 RGB 归零（脚本级选项，premultiplied shader 用）
+    - 边缘 extrude：把边缘像素颜色外扩 M 像素（默认 0=关），
+      解决 ASTC / 压缩导致的边缘毛刺（黑边白边）
+      建议：ASTC 压缩时设 4，且 M 要小于 padding（留透明间隔）
+    - premultiply：透明像素 RGB 归零（默认关，.bat 里 [5] 项）
     - 其余同 v4：超大画布、PNG/JPG 输入、可选导出单帧
     - 输出到 输入文件夹\<名字>_output_v7\
 
 --------------------------------------------
-ASTC / 车机压缩（防黑边白边）建议
+ASTC / 车机压缩（防白边）建议
 --------------------------------------------
 车机 HMI 上必须用 ASTC（RGBA32 内存大几十倍，不可取）。
-防边三件套：
-  1) 工具侧（V7）：padding = 8、extrude = 4、bleed = 2
-     （bleed 是「扩展图片本身颜色」；只填透明像素，不破坏原图。
-       细密结构用 1~2。premultiply 会把透明区压黑，
-       只适合 premultiplied shader，straight-alpha 下会透黑边，别开）
+防白边三件套：
+  1) 工具侧（V7）：padding = 8、extrude = 4、premultiply 开
   2) Unity 侧（纹理导入）：勾选「Alpha Is Transparency」，
      Compression = ASTC，Filter = Bilinear，关 Mip Maps
   3) Unity 切片：Cell Size 填输出里的 cell，Padding 填 0
