@@ -62,6 +62,11 @@ Unity 切片
 Sprite Editor -> Slice -> Grid By Cell Size
 Cell Size / Columns / Rows 见输出文件夹里的 *_slice_info.txt 或 slice_info.txt
 
+重要（v7）：Unity 里的 Padding 填 0。
+v7 的 padding 已经「烤进」每个 cell 里（帧四周留透明边）。
+如果 Unity 的 Padding 也填 4，等于重复加间隙，步长从 cell 变成
+cell+4，会导致切片数量变少、切错位置。
+
 --------------------------------------------
 拷贝到别的电脑 / 运行环境
 --------------------------------------------

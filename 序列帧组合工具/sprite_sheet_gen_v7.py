@@ -305,10 +305,11 @@ def main():
     print()
     print(f"  [Unity Sprite Editor -> Slice -> Grid By Cell Size]")
     print(f"      Cell Size : {cell_w} x {cell_h}")
+    print(f"      Padding   : 0   (padding already baked inside each cell)")
     print(f"      Columns   : {cols}")
     print(f"      Rows      : {rows}")
     print(f"      > Verify: {cell_h} x {rows} = {cell_h*rows} <= {target_h}  OK")
-    print(f"      > Note: frame content is centered with {padding}px padding")
+    print(f"      > Frame content is centered with {padding}px baked padding")
     print("=" * 54)
 
     info_path = os.path.splitext(out_path)[0] + '_slice_info.txt'
@@ -324,6 +325,7 @@ def main():
         f.write(f"\nUnity Sprite Editor:\n")
         f.write(f"  Slice -> Grid By Cell Size\n")
         f.write(f"  Cell Size: {cell_w} x {cell_h}\n")
+        f.write(f"  Padding: 0  (padding already baked inside each cell)\n")
         f.write(f"  Columns: {cols}, Rows: {rows}\n")
         f.write(f"  (frame content is centered with {padding}px transparent padding)\n")
     print(f"  Info: {info_path}")
