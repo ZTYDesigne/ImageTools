@@ -31,6 +31,7 @@ Sprite Sheet Generator v7 — 精确切片 + 帧间 padding + 边缘 extrude
   --padding N      每帧四周预留 N 像素透明 padding（默认 4，0=不预留）
   --extrude N      每帧边缘像素外扩 N 像素（默认 0=关闭，不能超过 padding）
   --premultiply    透明像素 RGB 归零（premultiplied alpha），配合 premultiplied shader 根治白边
+  --bleed N        把边缘颜色向透明区扩散 N 像素（straight-alpha 抗黑边白边，默认 0=关闭）
 
 其他:
   --output FILE    输出路径
@@ -49,7 +50,7 @@ import os
 import sys
 import math
 import argparse
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageFilter
 
 
 IMAGE_EXTS = ('.png', '.jpg', '.jpeg')
@@ -114,9 +115,26 @@ def premultiply_alpha(img):
     return Image.merge('RGBA', (r, g, b, a))
 
 
+def color_bleed(img, radius):
+    """把不透明像素的颜色向透明区扩散 radius 像素（透明区只填颜色、alpha 不变）。
+    消除 straight-alpha 下压缩/采样的黑边白边（区别于 premultiply 的黑化）。"""
+    if radius <= 0:
+        return img
+    img = img.convert('RGBA')
+    alpha = img.getchannel('A')
+    # 归一化：RGB *= alpha，避免透明白/黑干扰扩散
+    r = ImageChops.multiply(img.getchannel('R'), alpha)
+    g = ImageChops.multiply(img.getchannel('G'), alpha)
+    b = ImageChops.multiply(img.getchannel('B'), alpha)
+    rgb = Image.merge('RGB', (r, g, b))
+    for _ in range(radius):
+        rgb = rgb.filter(ImageFilter.MaxFilter(3))
+    return Image.merge('RGBA', (*rgb.split(), alpha))
+
+
 def build_sheet(input_dir, image_files, n, canvas_w, canvas_h,
                 cols, rows, cell_w, cell_h, fw, fh, pad_x, pad_y, extrude=0,
-                premultiply=False):
+                premultiply=False, bleed=0):
     """根据精确参数生成 sprite sheet"""
     out_img = Image.new('RGBA', (canvas_w, canvas_h), (0, 0, 0, 0))
     total_cells = rows * cols
@@ -134,6 +152,8 @@ def build_sheet(input_dir, image_files, n, canvas_w, canvas_h,
             img = img.convert('RGBA')
         if fw != img.width or fh != img.height:
             img = img.resize((fw, fh), Image.LANCZOS)
+        if bleed > 0:
+            img = color_bleed(img, bleed)
         if premultiply:
             img = premultiply_alpha(img)
 
@@ -151,7 +171,7 @@ def build_sheet(input_dir, image_files, n, canvas_w, canvas_h,
 
 
 def export_frames(input_dir, image_files, cell_w, cell_h, fw, fh, pad_x, pad_y, frames_dir, extrude=0,
-                  premultiply=False):
+                  premultiply=False, bleed=0):
     """把每一帧按单元格尺寸（含 padding）单独导出到子文件夹（PNG，保留透明）"""
     os.makedirs(frames_dir, exist_ok=True)
     for i, filename in enumerate(image_files):
@@ -160,6 +180,8 @@ def export_frames(input_dir, image_files, cell_w, cell_h, fw, fh, pad_x, pad_y, 
             img = img.convert('RGBA')
         if fw != img.width or fh != img.height:
             img = img.resize((fw, fh), Image.LANCZOS)
+        if bleed > 0:
+            img = color_bleed(img, bleed)
         if premultiply:
             img = premultiply_alpha(img)
         cell = Image.new('RGBA', (cell_w, cell_h), (0, 0, 0, 0))
@@ -196,6 +218,8 @@ def main():
                         help='Extrude each frame edge outward by N px (fill padding with edge color; default: 0=off, max=padding)')
     parser.add_argument('--premultiply', action='store_true',
                         help='Premultiply alpha (transparent RGB -> black) to prevent ASTC/compression white/dark edge')
+    parser.add_argument('--bleed', type=int, default=0,
+                        help='Spread edge color into transparent area by N px (straight-alpha anti-fringe; default: 0=off)')
     parser.add_argument('--output', '-o', type=str, default=None, help='Output path')
     parser.add_argument('--prefix', type=str, default=None, help='Filename prefix filter (input)')
     parser.add_argument('--name', '-n', type=str, default=None, help='Output filename prefix (default: spritesheet)')
@@ -231,6 +255,7 @@ def main():
     padding = max(0, args.padding)
     extrude = min(max(0, args.extrude), padding)
     premultiply = args.premultiply
+    bleed = max(0, args.bleed)
 
     # ================================================================
     # 1. 以 4096 为基准计算主布局（master）
@@ -313,7 +338,7 @@ def main():
         input_dir, image_files, n,
         target_w, target_h,
         cols, rows, cell_w, cell_h, fw, fh, pad_x, pad_y, extrude,
-        premultiply,
+        premultiply, bleed,
     )
 
     # ================================================================
@@ -329,6 +354,8 @@ def main():
         ext_tag = f'_ext{extrude}' if extrude > 0 else ''
         if premultiply:
             ext_tag += '_pm'
+        if bleed > 0:
+            ext_tag += f'_bleed{bleed}'
         out_path = os.path.join(
             out_dir,
             f'{name_prefix}_{target_w}x{target_h}_'
@@ -348,7 +375,7 @@ def main():
     # ================================================================
     if args.export_frames:
         frames_dir = os.path.join(os.path.dirname(out_path), f'frames_{target_w}x{target_h}')
-        cnt = export_frames(input_dir, image_files, cell_w, cell_h, fw, fh, pad_x, pad_y, frames_dir, extrude, premultiply)
+        cnt = export_frames(input_dir, image_files, cell_w, cell_h, fw, fh, pad_x, pad_y, frames_dir, extrude, premultiply, bleed)
         print()
         print(f"  Frames exported: {cnt} PNG -> {frames_dir}")
 
@@ -364,6 +391,7 @@ def main():
     print(f"  Frame  : {fw} x {fh} px")
     print(f"  Padding: {padding} px per side  (gap between frames = {2 * padding} px)")
     print(f"  Extrude: {extrude} px  (edge color spread into padding)")
+    print(f"  Bleed: {bleed} px  (edge color spread into transparent area)")
     print(f"  Premultiply: {'ON' if premultiply else 'OFF'}  (transparent RGB -> black)")
     print()
     print(f"  [Unity Sprite Editor -> Slice -> Grid By Cell Size]")
@@ -384,6 +412,7 @@ def main():
         f.write(f"Frame px      : {fw} x {fh}\n")
         f.write(f"Padding       : {padding} px per side (gap between frames = {2*padding} px)\n")
         f.write(f"Extrude       : {extrude} px (edge color spread into padding)\n")
+        f.write(f"Bleed         : {bleed} px (edge color spread into transparent area)\n")
         f.write(f"Premultiply   : {'ON' if premultiply else 'OFF'}\n")
         f.write(f"Frames        : {n}\n")
         f.write(f"Verify        : {cell_h} x {rows} = {cell_h*rows} <= {target_h}\n")
