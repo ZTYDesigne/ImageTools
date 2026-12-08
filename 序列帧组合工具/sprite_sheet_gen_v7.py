@@ -116,20 +116,24 @@ def premultiply_alpha(img):
 
 
 def color_bleed(img, radius):
-    """把不透明像素的颜色向透明区扩散 radius 像素（透明区只填颜色、alpha 不变）。
-    消除 straight-alpha 下压缩/采样的黑边白边（区别于 premultiply 的黑化）。"""
+    """把不透明像素的颜色向透明区扩散 radius 像素（只填 alpha=0 的透明像素，
+    不透明像素保持原色，避免破坏细节/马赛克）。"""
     if radius <= 0:
         return img
     img = img.convert('RGBA')
     alpha = img.getchannel('A')
-    # 归一化：RGB *= alpha，避免透明白/黑干扰扩散
+    # 归一化：RGB *= alpha（透明区归零），避免透明白/黑干扰扩散
     r = ImageChops.multiply(img.getchannel('R'), alpha)
     g = ImageChops.multiply(img.getchannel('G'), alpha)
     b = ImageChops.multiply(img.getchannel('B'), alpha)
     rgb = Image.merge('RGB', (r, g, b))
     for _ in range(radius):
         rgb = rgb.filter(ImageFilter.MaxFilter(3))
-    return Image.merge('RGBA', (*rgb.split(), alpha))
+    # 关键：只对 alpha=0 的透明像素用扩散色，不透明像素保持原色（避免马赛克）
+    orig_rgb = img.convert('RGB')
+    mask = alpha.point(lambda a: 255 if a == 0 else 0)
+    final_rgb = Image.composite(rgb, orig_rgb, mask)
+    return Image.merge('RGBA', (*final_rgb.split(), alpha))
 
 
 def build_sheet(input_dir, image_files, n, canvas_w, canvas_h,

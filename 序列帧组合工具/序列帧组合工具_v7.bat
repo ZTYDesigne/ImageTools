@@ -64,10 +64,10 @@ echo.
 echo [5] Color bleed (px) - extend edge color into transparent area:
 echo     Fills each frame's transparent halo with its own edge color.
 echo     Fixes BLACK/WHITE edge on ASTC (straight alpha). 0 = off.
-echo     Recommended: 4 (Enter=4).
+echo     Recommended: 2. Fine/dense structure (twigs/hair) use 1-2.
 set "BLEED="
-set /p "BLEED=Bleed [4]: "
-if "%BLEED%"=="" set "BLEED=4"
+set /p "BLEED=Bleed [2]: "
+if "%BLEED%"=="" set "BLEED=2"
 echo     Bleed: %BLEED% px
 echo.
 
